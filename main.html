@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Per Ele 🤍</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #ffe6eb;
+      background-image: radial-gradient(#ffb6c1 2px, transparent 2px);
+      background-size: 30px 30px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      color: #5a2a3a;
+      position: relative;
+      overflow-x: hidden;
+      touch-action: manipulation;
+    }
+
+    /* Container Mini-Gioco */
+    #game-container {
+      background: rgba(255, 255, 255, 0.9);
+      padding: 25px;
+      border-radius: 20px;
+      box-shadow: 0 10px 25px rgba(220, 95, 125, 0.2);
+      text-align: center;
+      max-width: 450px;
+      width: 100%;
+      margin-top: 20px;
+    }
+
+    h1 {
+      color: #ff4d6d;
+      font-size: 24px;
+      margin-bottom: 10px;
+    }
+
+    p.subtitle {
+      font-size: 14px;
+      margin-bottom: 20px;
+      color: #884455;
+    }
+
+    /* Board del Puzzle */
+    #puzzle-board {
+      width: 240px;
+      height: 240px;
+      border: 3px dashed #ff8fa3;
+      border-radius: 15px;
+      margin: 0 auto 20px auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 2px;
+      background: #fff0f3;
+      padding: 2px;
+    }
+
+    /* Pezzi sparsi */
+    #pieces-pool {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      min-height: 100px;
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.5);
+      border-radius: 12px;
+    }
+
+    .slot {
+      border: 1px dashed #ffccd5;
+      border-radius: 8px;
+    }
+
+    .piece {
+      width: 74px;
+      height: 74px;
+      border-radius: 8px;
+      cursor: grab;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+      user-select: none;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      touch-action: none;
+      /* Immagine cuore con tutti i 9 pezzi completi */
+      background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect width="240" height="240" fill="%23fff0f3"/><path d="M120,212 C25,130 5,65 58,25 C95,2 120,38 120,38 C120,38 145,2 182,25 C235,65 215,130 120,212 Z" fill="%23ff4d6d"/></svg>');
+      background-size: 236px 236px;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+    }
+
+    /* Mappatura precisa dei 9 pezzi compreso il centro (p5) */
+    .p1 { background-position: 0px 0px; }
+    .p2 { background-position: -78px 0px; }
+    .p3 { background-position: -156px 0px; }
+    .p4 { background-position: 0px -78px; }
+    .p5 { background-position: -78px -78px; }
+    .p6 { background-position: -156px -78px; }
+    .p7 { background-position: 0px -156px; }
+    .p8 { background-position: -78px -156px; }
+    .p9 { background-position: -156px -156px; }
+
+    .piece.dragging {
+      opacity: 0.85;
+      z-index: 1000;
+      position: fixed;
+      pointer-events: none;
+    }
+
+    /* Schermata di Vittoria e Lettera */
+    #victory-screen {
+      display: none;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 30px;
+      border-radius: 20px;
+      max-width: 600px;
+      width: 100%;
+      box-shadow: 0 10px 30px rgba(220, 95, 125, 0.3);
+      animation: fadeIn 0.8s ease-in-out;
+    }
+
+    .big-eight {
+      font-size: 90px;
+      font-weight: 900;
+      color: #ff2a55;
+      text-shadow: 3px 3px 0px #ffccd5;
+      line-height: 1;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .list-eight {
+      text-align: left;
+      margin: 20px 0;
+      line-height: 1.6;
+      font-size: 15px;
+    }
+
+    .list-eight li {
+      margin-bottom: 8px;
+      list-style-type: '🤍 ';
+    }
+
+    .letter-box {
+      background: #fff0f3;
+      padding: 20px;
+      border-radius: 12px;
+      border-left: 5px solid #ff4d6d;
+      text-align: left;
+      line-height: 1.5;
+      font-size: 15px;
+      margin-top: 25px;
+    }
+
+    /* Pop-up Trigger */
+    #hk-trigger {
+      position: fixed;
+      bottom: 15px;
+      right: 15px;
+      cursor: pointer;
+      transition: transform 0.2s;
+      z-index: 100;
+    }
+
+    #hk-trigger:hover {
+      transform: scale(1.1);
+    }
+
+    #hk-trigger img {
+      width: 90px;
+      height: auto;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.15));
+    }
+
+    #modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5);
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+
+    .modal-content {
+      background: white;
+      padding: 25px;
+      border-radius: 20px;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+      position: relative;
+    }
+
+    .close-btn {
+      position: absolute;
+      top: 10px; right: 15px;
+      font-size: 20px;
+      cursor: pointer;
+      color: #888;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SCHERMATA GIOCO -->
+  <div id="game-container">
+    <h1>Mini gioco per te 🧩</h1>
+    <p class="subtitle">metti insieme i 9 pezzi nel quadrato per fare uscire il cuore🤍</p>
+    
+    <div id="puzzle-board">
+      <div class="slot" data-slot="1"></div>
+      <div class="slot" data-slot="2"></div>
+      <div class="slot" data-slot="3"></div>
+      <div class="slot" data-slot="4"></div>
+      <div class="slot" data-slot="5"></div>
+      <div class="slot" data-slot="6"></div>
+      <div class="slot" data-slot="7"></div>
+      <div class="slot" data-slot="8"></div>
+      <div class="slot" data-slot="9"></div>
+    </div>
+
+    <div id="pieces-pool">
+      <!-- Pezzi generati da JS -->
+    </div>
+  </div>
+
+  <!-- SCHERMATA VITTORIA & LETTERA -->
+  <div id="victory-screen">
+    <div class="big-eight">8</div>
+    
+    <ul class="list-eight">
+      <li><b>8</b> come i mesi meravigliosi che stiamo passando insieme</li>
+      <li><b>8</b> come i mesi in cui ho capito giorno dopo giorno quanto ti amo</li>
+      <li><b>8</b> come i mesi in cui mi sono addormentato col solo pensiero di potermi risvegliare presto per parlare con il mio tesoro</li>
+      <li><b>8</b> come l'otto rovesciato che forma l'infinito, proprio come l'amore gigante che provo per te</li>
+      <li><b>8</b> come le migliaia di risate che abbiamo fatto insieme in questi mesi</li>
+      <li><b>8</b> come la voglia immensa che ho di continuare a scegliere te ogni singolo giorno</li>
+    </ul>
+
+    <div class="letter-box">
+      ciao amore!! oggi ti scrivo una lettera dopo un po che non te ne scrivevo una, in realtà devo dire la verità c’è un motivo ma lo capirai in futuro. in questa lettera volevo dire che ti amo tantissimo, davvero tanto e volevo chiederti scusa per la cosa brutta che ho detto ieri, davvero non intendevo quello. sapevo che per te fosse un momento difficile e volevo solamente sdrammatizzare il tutto facendo una “”battuta”” che non è riuscita alla fine. mi dispiace aver detto quelle cose e spero davvero che tuo padre stia meglio, so cosa vuol dire quando un genitore non sta bene e capisco cosa si prova, a volte ci si tiene tutto dentro e volevo dirti che io sarò sempre qui come tu hai fatto per me per parlare delle tue preoccupazioni. sappi che ti amo tantissimo e non parlo solamente delle preoccupazioni che hai su tuo padre ma in generale per qualsiasi cosa. ti amo tantissimo ele e spero davvero di vivere altri 840 mesi insieme almeno 😛😛 ti amo tantissimo tesoro spero davvero sia tutto ok perché io ti amo tantissimo amore 🤍
+    </div>
+  </div>
+
+  <!-- POP-UP TRIGGER -->
+  <div id="hk-trigger" onclick="openModal()">
+    <img src="https://images.fineartamerica.com/images/artworkimages/medium/3/hello-kitty-with-hearts-transparent.png" alt="Hearts Icon">
+  </div>
+
+  <!-- POP-UP SECRET -->
+  <div id="modal">
+    <div class="modal-content">
+      <span class="close-btn" onclick="closeModal()">&times;</span>
+      <h3 style="color: #ff4d6d; margin-bottom: 10px;">hai trovato il segreto 🤍</h3>
+      <p>sei proprio una curiosona eh 😛</p><br>
+      <p>però hai fatto bene a cliccarmi volevo dirti un'altra volta quanto ti amo ele giuro sei la ragazza più speciale della mia vita 🤍</p><br>
+      <p style="font-size: 18px;"><b>ti amo ele 🤍🤍</b></p>
+    </div>
+  </div>
+
+  <script>
+    const totalPieces = 9;
+    let placedCount = 0;
+    let draggedElement = null;
+
+    // Inizializza pezzi del puzzle
+    const pool = document.getElementById('pieces-pool');
+    let pieceIds = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    pieceIds.sort(() => Math.random() - 0.5); // Mescola i pezzi
+
+    pieceIds.forEach(id => {
+      const p = document.createElement('div');
+      p.className = `piece p${id}`;
+      p.id = `piece-${id}`;
+      p.dataset.pieceId = id;
+      p.innerText = id;
+      p.draggable = true;
+
+      // Eventi Desktop
+      p.addEventListener('dragstart', dragStart);
+
+      // Eventi Touch (Smartphone)
+      p.addEventListener('touchstart', handleTouchStart, { passive: false });
+      p.addEventListener('touchmove', handleTouchMove, { passive: false });
+      p.addEventListener('touchend', handleTouchEnd);
+
+      pool.appendChild(p);
+    });
+
+    const slots = document.querySelectorAll('.slot');
+    slots.forEach(slot => {
+      slot.addEventListener('dragover', dragOver);
+      slot.addEventListener('drop', dropPiece);
+    });
+
+    // --- GESTIONE DESKTOP ---
+    function dragStart(e) {
+      e.dataTransfer.setData('text/plain', e.target.id);
+    }
+
+    function dragOver(e) {
+      e.preventDefault();
+    }
+
+    function dropPiece(e) {
+      e.preventDefault();
+      const id = e.dataTransfer.getData('text/plain');
+      const piece = document.getElementById(id);
+
+      if (e.target.classList.contains('slot') && e.target.children.length === 0) {
+        checkAndPlace(piece, e.target);
+      }
+    }
+
+    // --- GESTIONE TOUCH (SMARTPHONE) ---
+    let touchOffsetX = 0;
+    let touchOffsetY = 0;
+
+    function handleTouchStart(e) {
+      if (this.parentElement.classList.contains('slot')) return;
+      e.preventDefault();
+      draggedElement = this;
+
+      const touch = e.touches[0];
+      const rect = draggedElement.getBoundingClientRect();
+
+      touchOffsetX = touch.clientX - rect.left;
+      touchOffsetY = touch.clientY - rect.top;
+
+      draggedElement.classList.add('dragging');
+      draggedElement.style.width = rect.width + 'px';
+      draggedElement.style.height = rect.height + 'px';
+
+      moveAt(touch.clientX, touch.clientY);
+    }
+
+    function handleTouchMove(e) {
+      if (!draggedElement) return;
+      e.preventDefault();
+      const touch = e.touches[0];
+      moveAt(touch.clientX, touch.clientY);
+    }
+
+    function moveAt(pageX, pageY) {
+      draggedElement.style.left = (pageX - touchOffsetX) + 'px';
+      draggedElement.style.top = (pageY - touchOffsetY) + 'px';
+    }
+
+    function handleTouchEnd(e) {
+      if (!draggedElement) return;
+
+      draggedElement.classList.remove('dragging');
+      draggedElement.style.position = '';
+      draggedElement.style.left = '';
+      draggedElement.style.top = '';
+      draggedElement.style.width = '';
+      draggedElement.style.height = '';
+
+      const touch = e.changedTouches[0];
+
+      // Individua l'elemento sotto il dito
+      draggedElement.style.display = 'none';
+      const elementBelow = document.elementFromPoint(touch.clientX, touch.clientY);
+      draggedElement.style.display = 'flex';
+
+      if (elementBelow) {
+        const targetSlot = elementBelow.closest('.slot');
+        if (targetSlot && targetSlot.children.length === 0) {
+          checkAndPlace(draggedElement, targetSlot);
+        }
+      }
+
+      draggedElement = null;
+    }
+
+    function checkAndPlace(piece, slot) {
+      const pieceId = piece.dataset.pieceId;
+      const slotId = slot.dataset.slot;
+
+      if (pieceId === slotId) {
+        slot.appendChild(piece);
+        piece.style.cursor = 'default';
+        piece.draggable = false;
+        placedCount++;
+
+        if (placedCount === totalPieces) {
+          setTimeout(winGame, 400);
+        }
+      } else {
+        alert("hai sbagliato tesoro, riprova ancora 🤍🤍");
+      }
+    }
+
+    function winGame() {
+      document.getElementById('game-container').style.display = 'none';
+      document.getElementById('victory-screen').style.display = 'block';
+    }
+
+    function openModal() {
+      document.getElementById('modal').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('modal').style.display = 'none';
+    }
+  </script>
+</body>
+</html>
